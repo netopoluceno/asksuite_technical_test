@@ -26,21 +26,29 @@ def extract_data(endpoint):
     )
 
     response.raise_for_status()
+
     payload = response.json()
 
-    #Validação da quantidade de registros
+    # Validação da quantidade de registros
     if payload["count"] != len(payload["data"]):
         raise ValueError(
             f"Inconsistência na quantidade de registros: {endpoint}"
         )
 
-    #Armazenamento dos dados brutos
-    file_path = BRONZE_DIR / f"{endpoint}.json"
-    file_path.write_bytes(response.content)
+    # Salvar JSON original
+    json_path = BRONZE_DIR / f"{endpoint}.json"
 
-    print(f"[OK] {endpoint}: {payload['count']} registros extraídos.")
+    json_path.write_bytes(response.content)
 
+    # Converter para estrutura tabular
     df = pd.DataFrame(payload["data"])
+
+    # Salvar Excel
+    excel_path = BRONZE_DIR / f"{endpoint}.xlsx"
+
+    df.to_excel(excel_path, index=False)
+
+    print(f"[OK] {endpoint}: {len(df)} registros extraídos.")
 
     return df
 
