@@ -310,7 +310,8 @@ def export_integrated_forecast(
     df_by_type,
     df_by_team_type
 ):
-    output_path = Path("data/gold/integrated_forecast.xlsx")
+    base_dir = Path(__file__).resolve().parent.parent
+    output_path = base_dir / "data" / "gold" / "integrated_forecast.xlsx"
 
     output_path.parent.mkdir(
         parents=True,
