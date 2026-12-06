@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from pathlib import Path
+from src.gold_loader import load_gold
 
 from src.integrated_forecast import (
     summarize_risk,
@@ -10,8 +11,8 @@ from src.integrated_forecast import (
 )
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-GOLD_DIR = ROOT_DIR / "data" / "gold"
+#ROOT_DIR = Path(__file__).resolve().parent.parent
+#GOLD_DIR = ROOT_DIR / "data" / "gold"
 
 
 RISK_LABELS = {
@@ -37,15 +38,24 @@ st.caption(
 
 
 # Carregamento dos dados
-file_path = GOLD_DIR / "integrated_forecast.xlsx"
+#file_path = GOLD_DIR / "integrated_forecast.xlsx"
 
-df = pd.read_excel(
-    file_path,
+#df = pd.read_excel(
+#    file_path,
+#    sheet_name="integrated_forecast"
+#)
+
+#df_upsell = pd.read_excel(
+#    file_path,
+#    sheet_name="upsell_risk"
+#)
+df = load_gold(
+    "integrated_forecast.xlsx",
     sheet_name="integrated_forecast"
 )
 
-df_upsell = pd.read_excel(
-    file_path,
+df_upsell = load_gold(
+    "integrated_forecast.xlsx",
     sheet_name="upsell_risk"
 )
 

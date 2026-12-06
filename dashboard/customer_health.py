@@ -10,6 +10,8 @@ from src.accounts_analysis import (
     summarize_by_market
 )
 
+from src.gold_loader import load_gold
+
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 GOLD_DIR = ROOT_DIR / "data" / "gold"
@@ -35,8 +37,12 @@ st.caption(
 
 
 # Carregamento
-df = pd.read_excel(
-    GOLD_DIR / "accounts_analysis.xlsx",
+#df = pd.read_excel(
+#    GOLD_DIR / "accounts_analysis.xlsx",
+#    sheet_name="Accounts"
+#)
+df = load_gold(
+    "accounts_analysis.xlsx",
     sheet_name="Accounts"
 )
 
