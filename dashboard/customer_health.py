@@ -10,6 +10,12 @@ from src.accounts_analysis import (
     summarize_by_market
 )
 
+from src.dashboard_style import (
+    format_pct,
+    format_number,
+    format_table
+)
+
 from src.gold_loader import load_gold, show_gold_status
 
 
@@ -104,12 +110,12 @@ col2.metric("Clientes ativos", active_accounts)
 
 col3.metric(
     "Clientes cancelados",
-    f"{churn_pct:.2f}%"
+    format_pct(churn_pct)
 )
 
 col4.metric(
     "Clientes com upsell",
-    f"{upsell_pct:.2f}%"
+    format_pct(upsell_pct)
 )
 
 
@@ -155,6 +161,7 @@ fig_correlation.update_yaxes(
     range=[-1, 1]
 )
 
+fig_correlation.update_layout(separators=",.")
 st.plotly_chart(fig_correlation)
 
 st.caption(
@@ -230,6 +237,8 @@ fig_ranges.update_yaxes(
     ticksuffix="%"
 )
 
+fig_ranges.update_layout(separators=",.")
+fig_ranges.update_traces(texttemplate="%{y:.2f}%")
 st.plotly_chart(fig_ranges)
 
 st.caption(
@@ -279,6 +288,8 @@ fig_markets.update_yaxes(
     ticksuffix="%"
 )
 
+fig_markets.update_layout(separators=",.")
+fig_markets.update_traces(texttemplate="%{y:.2f}%")
 st.plotly_chart(fig_markets)
 
 
@@ -291,15 +302,23 @@ with st.expander("Resultados estatísticos"):
     ).clip(upper=1)
 
     st.dataframe(
-        df_correlations[[
-            "indicator",
-            "outcome",
-            "sample_size",
-            "excluded_accounts",
-            "correlation",
-            "p_value",
-            "p_value_bonferroni"
-        ]].round(6),
+        format_table(
+            df_correlations,
+            labels={
+                "indicator": "Indicador",
+                "outcome": "Resultado",
+                "sample_size": "Amostra",
+                "excluded_accounts": "Clientes excluídos",
+                "correlation": "Correlação (r)",
+                "p_value": "P-valor",
+                "p_value_bonferroni": "P-valor ajustado"
+            },
+            formats={
+                "correlation": lambda x: format_number(x, 3),
+                "p_value": lambda x: format_number(x, 6),
+                "p_value_bonferroni": lambda x: format_number(x, 6)
+            }
+        ),
         hide_index=True
     )
 

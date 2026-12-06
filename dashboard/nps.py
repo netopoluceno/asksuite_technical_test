@@ -7,7 +7,10 @@ from datetime import datetime, timezone
 from src.extract import fetch_endpoint
 from src.transform_nps import transform_nps
 from src.nps_analysis import prepare_nps, summarize_nps
-from src.dashboard_style import PRIMARY_COLOR
+from src.dashboard_style import (
+    PRIMARY_COLOR,
+    format_number
+)
 
 
 st.set_page_config(
@@ -17,8 +20,11 @@ st.set_page_config(
 )
 
 
-st.title("RevOps Analytics")
-st.subheader("Customer Satisfaction — NPS")
+st.title("Customer Satisfaction")
+
+st.caption(
+    "Satisfação dos clientes e evolução do NPS"
+)
 
 
 # Consulta live à API
@@ -56,11 +62,21 @@ if "nps_data" not in st.session_state or refresh:
 df = st.session_state["nps_data"].copy()
 
 
-st.caption(
-    "Fonte: API /nps | Última atualização: "
-    + st.session_state["last_update"].strftime(
-        "%d/%m/%Y %H:%M:%S UTC"
-    )
+updated_at = (
+    pd.Timestamp(st.session_state["last_update"])
+    .tz_convert("America/Sao_Paulo")
+)
+
+st.sidebar.caption("Fonte: API /nps")
+
+st.sidebar.caption(
+    "Dados consultados em: "
+    + updated_at.strftime("%d/%m/%Y às %H:%M")
+    + " (BRT)"
+)
+
+st.sidebar.caption(
+    "Atualização: consulta direta à API"
 )
 
 
@@ -87,7 +103,8 @@ roles = sorted(df["userRole"].dropna().unique())
 selected_roles = st.sidebar.multiselect(
     "Perfil do usuário",
     options=roles,
-    default=roles
+    default=roles,
+    format_func=lambda value: value.title()
 )
 
 granularity = st.sidebar.radio(
@@ -125,13 +142,25 @@ summary = summarize_nps(df_filtered).iloc[0]
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("NPS", f"{summary['nps']:.2f}")
+col1.metric(
+    "NPS",
+    format_number(summary["nps"])
+)
 
-col2.metric("Respostas válidas", int(summary["responses"]))
+col2.metric(
+    "Respostas válidas",
+    int(summary["responses"])
+)
 
-col3.metric("Clientes", int(summary["accounts"]))
+col3.metric(
+    "Clientes",
+    int(summary["accounts"])
+)
 
-col4.metric("Nota média", f"{summary['average_score']:.2f}")
+col4.metric(
+    "Nota média",
+    format_number(summary["average_score"])
+)
 
 
 # Evolução temporal
@@ -160,7 +189,7 @@ fig_time = px.line(
 )
 
 fig_time.update_yaxes(range=[-100, 100])
-
+fig_time.update_layout(separators=",.")
 st.plotly_chart(fig_time)
 
 
@@ -170,6 +199,10 @@ st.subheader("NPS por perfil de usuário")
 df_roles = summarize_nps(
     df_filtered,
     ["userRole"]
+)
+
+df_roles["userRole"] = (
+    df_roles["userRole"].str.title()
 )
 
 fig_roles = px.bar(
@@ -184,7 +217,7 @@ fig_roles = px.bar(
 )
 
 fig_roles.update_yaxes(range=[-100, 100])
-
+fig_roles.update_layout(separators=",.")
 st.plotly_chart(fig_roles)
 
 

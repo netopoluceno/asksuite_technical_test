@@ -12,7 +12,14 @@ from src.integrated_forecast import (
 
 from src.dashboard_style import (
     PRIMARY_COLOR,
-    SECONDARY_COLOR
+    SECONDARY_COLOR,
+    format_usd,
+    format_pct,
+    format_number,
+    format_money_chart,
+    format_table,
+    STAGE_LABELS,
+    DEAL_TYPE_LABELS
 )
 
 
@@ -142,26 +149,22 @@ col1, col2, col3, col4 = st.columns(4)
 
 col1.metric(
     "Forecast elegível",
-    f"US$ {forecast_eligible:,.2f}"
+    format_usd(forecast_eligible)
 )
 
 col2.metric(
     "Forecast ajustado",
-    f"US$ {forecast_adjusted:,.2f}"
+    format_usd(forecast_adjusted)
 )
 
 col3.metric(
     "Redução pela saúde",
-    f"{health_reduction_pct:.2f}%"
-    if health_reduction_pct is not None
-    else "N/A"
+    format_pct(health_reduction_pct)
 )
 
 col4.metric(
     "Upsell exposto a riscos",
-    f"{risk_pct:.2f}%"
-    if risk_pct is not None
-    else "N/A"
+    format_pct(risk_pct)
 )
 
 
@@ -202,7 +205,8 @@ fig_team.for_each_trace(
     )
 )
 
-st.plotly_chart(fig_team)
+
+st.plotly_chart(format_money_chart(fig_team))
 
 
 # Exposição financeira dos upsells
@@ -214,17 +218,19 @@ col1, col2, col3 = st.columns(3)
 
 col1.metric(
     "Forecast elegível de upsell",
-    f"US$ {upsell_eligible:,.2f}"
+    format_usd(upsell_eligible)
 )
 
 col2.metric(
     "Forecast exposto a riscos",
-    f"US$ {upsell_at_risk:,.2f}"
+    format_usd(upsell_at_risk)
 )
 
 col3.metric(
     "Forecast ajustado de upsell",
-    f"US$ {df_upsell_filtered['forecast_adjusted_usd'].sum():,.2f}"
+    format_usd(
+        df_upsell_filtered["forecast_adjusted_usd"].sum()
+    )
 )
 
 
@@ -250,8 +256,15 @@ if not df_upsell_filtered.empty:
             hover_data=["eligible_deals"]
         )
 
+        fig_risk.update_layout(separators=",.")
+
         fig_risk.update_traces(
-            textinfo="percent+label"
+            hovertemplate=(
+                "%{label}<br>"
+                "Forecast: US$ %{value:,.2f}<br>"
+                "Participação: %{percent:.2%}"
+                "<extra></extra>"
+            )
         )
 
         st.plotly_chart(fig_risk)
@@ -261,14 +274,17 @@ if not df_upsell_filtered.empty:
         st.info("Não existe forecast elegível de upsell neste recorte.")
 
     st.dataframe(
-        df_risk[[
-            "classification",
-            "deals",
-            "eligible_deals",
-            "original_forecast_usd",
-            "eligible_forecast_usd",
-            "eligible_forecast_share_pct"
-        ]].round(2),
+        format_table(
+            df_risk,
+            labels={
+                "classification": "Classificação",
+                "deals": "Negócios abertos",
+                "eligible_deals": "Negócios elegíveis",
+                "original_forecast_usd": "Forecast original",
+                "eligible_forecast_usd": "Forecast elegível",
+                "eligible_forecast_share_pct": "Participação"
+            }
+        ),
         hide_index=True
     )
 
@@ -312,14 +328,32 @@ fig_type.for_each_trace(
     )
 )
 
-st.plotly_chart(fig_type)
+fig_type.update_xaxes(
+    tickmode="array",
+    tickvals=list(DEAL_TYPE_LABELS),
+    ticktext=list(DEAL_TYPE_LABELS.values())
+)
+
+st.plotly_chart(format_money_chart(fig_type))
 
 
 # Reconciliação financeira
 with st.expander("Comparativo financeiro por mercado"):
 
     st.dataframe(
-        df_by_team.round(2),
+        format_table(
+            df_by_team,
+            labels={
+                "team": "Mercado",
+                "deals": "Negócios abertos",
+                "eligible_deals": "Negócios elegíveis",
+                "original_forecast_usd": "Forecast original",
+                "eligible_forecast_usd": "Forecast elegível",
+                "adjusted_forecast_usd": "Forecast ajustado",
+                "health_adjustment_usd": "Impacto da saúde",
+                "health_reduction_pct": "Redução (%)"
+            }
+        ),
         hide_index=True
     )
 
@@ -343,26 +377,37 @@ df_priority = df_upsell_filtered.loc[
     ])
 ].copy()
 
-df_priority = df_priority.sort_values(
-    "forecast_eligible_usd",
-    ascending=False
+df_priority_display = df_priority.copy()
+
+df_priority_display["stage"] = (
+    df_priority_display["stage"].replace(STAGE_LABELS)
+)
+
+df_priority_display["risk_status"] = (
+    df_priority_display["risk_status"].replace(RISK_LABELS)
 )
 
 st.dataframe(
-    df_priority[[
-        "deal_id",
-        "account_id",
-        "team",
-        "owner",
-        "stage",
-        "risk_status",
-        "average_score",
-        "num_atividades",
-        "acoes_bot",
-        "forecast_eligible_usd",
-        "forecast_adjusted_usd",
-        "health_adjustment_usd"
-    ]].round(2),
+    format_table(
+        df_priority_display,
+        labels={
+            "deal_id": "Negócio",
+            "account_id": "Cliente",
+            "team": "Mercado",
+            "owner": "Responsável",
+            "stage": "Etapa",
+            "risk_status": "Classificação de risco",
+            "average_score": "Nota média",
+            "num_atividades": "Atividades",
+            "acoes_bot": "Ações do bot",
+            "forecast_eligible_usd": "Forecast elegível",
+            "forecast_adjusted_usd": "Forecast ajustado",
+            "health_adjustment_usd": "Impacto da saúde"
+        },
+        formats={
+            "average_score": format_number
+        }
+    ),
     hide_index=True
 )
 

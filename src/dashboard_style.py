@@ -78,3 +78,29 @@ def format_money_chart(fig):
     )
 
     return fig
+
+
+def format_table(df, labels, formats=None):
+
+    display_df = df[list(labels)].copy()
+
+    display_formats = {}
+
+    for column, label in labels.items():
+
+        if column.endswith("_usd"):
+            display_formats[label] = format_usd
+
+        elif column.endswith("_pct"):
+            display_formats[label] = format_pct
+
+    if formats:
+        for column, formatter in formats.items():
+            display_formats[labels[column]] = formatter
+
+    display_df = display_df.rename(columns=labels)
+
+    return display_df.style.format(
+        display_formats,
+        na_rep="N/D"
+    )
