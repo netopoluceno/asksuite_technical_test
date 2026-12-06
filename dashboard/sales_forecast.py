@@ -8,7 +8,12 @@ from src.gold_loader import load_gold, show_gold_status
 
 from src.dashboard_style import (
     PRIMARY_COLOR,
-    MARKET_COLORS
+    MARKET_COLORS,
+    format_usd,
+    format_pct,
+    STAGE_LABELS,
+    DEAL_TYPE_LABELS,
+    format_money_chart
 )
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -50,7 +55,10 @@ deal_types = sorted(df["deal_type"].dropna().unique())
 selected_types = st.sidebar.multiselect(
     "Tipo de negócio",
     options=deal_types,
-    default=deal_types
+    default=deal_types,
+    format_func=lambda value: DEAL_TYPE_LABELS.get(
+        value, value
+    )
 )
 
 
@@ -87,12 +95,12 @@ col1, col2, col3, col4 = st.columns(4)
 
 col1.metric(
     "Forecast elegível",
-    f"US$ {forecast_eligible:,.2f}"
+    format_usd(forecast_eligible)
 )
 
 col2.metric(
     "Pipeline elegível",
-    f"US$ {pipeline_eligible:,.2f}"
+    format_usd(pipeline_eligible)
 )
 
 col3.metric(
@@ -102,7 +110,7 @@ col3.metric(
 
 col4.metric(
     "Elegibilidade",
-    f"{eligible_pct:.2f}%"
+    format_pct(eligible_pct)
 )
 
 
@@ -155,7 +163,16 @@ if not df_eligible.empty:
         }
     )
 
-    st.plotly_chart(fig_stage)
+    fig_stage.update_xaxes(
+        tickmode="array",
+        tickvals=stage_order,
+        ticktext=[
+            STAGE_LABELS[stage]
+            for stage in stage_order
+        ]
+    )
+
+    st.plotly_chart(format_money_chart(fig_stage))
 
 
     col_left, col_right = st.columns(2)
@@ -179,7 +196,7 @@ if not df_eligible.empty:
             }
         )
 
-        st.plotly_chart(fig_team)
+        st.plotly_chart(format_money_chart(fig_team))
 
 
     # Forecast mensal
@@ -199,7 +216,7 @@ if not df_eligible.empty:
             }
         )
 
-        st.plotly_chart(fig_month)
+        st.plotly_chart(format_money_chart(fig_month))
 
 else:
 
@@ -224,17 +241,17 @@ col1, col2, col3 = st.columns(3)
 
 col1.metric(
     "Pipeline bruto conhecido",
-    f"US$ {pipeline_original:,.2f}"
+    format_usd(pipeline_original)
 )
 
 col2.metric(
     "Forecast original",
-    f"US$ {forecast_original:,.2f}"
+    format_usd(forecast_original)
 )
 
 col3.metric(
     "Impacto no forecast",
-    f"US$ {forecast_impact:,.2f}"
+    format_usd(forecast_impact)
 )
 
 
@@ -247,17 +264,49 @@ st.caption(
 # Detalhamento
 with st.expander("Detalhamento dos negócios elegíveis"):
 
+    df_details = df_eligible[[
+        "deal_id",
+        "owner",
+        "team",
+        "deal_type",
+        "stage",
+        "close_date",
+        "value",
+        "probability",
+        "forecast_eligible_usd"
+    ]].copy()
+
+    df_details["stage"] = (
+        df_details["stage"].replace(STAGE_LABELS)
+    )
+
+    df_details["deal_type"] = (
+        df_details["deal_type"].replace(DEAL_TYPE_LABELS)
+    )
+
+    df_details["close_date"] = pd.to_datetime(
+        df_details["close_date"],
+        errors="coerce"
+    )
+
+    df_details = df_details.rename(columns={
+        "deal_id": "ID",
+        "owner": "Responsável",
+        "team": "Mercado",
+        "deal_type": "Tipo de negócio",
+        "stage": "Etapa",
+        "close_date": "Fechamento previsto",
+        "value": "Valor do negócio",
+        "probability": "Probabilidade",
+        "forecast_eligible_usd": "Forecast ponderado"
+    })
+
     st.dataframe(
-        df_eligible[[
-            "deal_id",
-            "owner",
-            "team",
-            "deal_type",
-            "stage",
-            "close_date",
-            "value",
-            "probability",
-            "forecast_eligible_usd"
-        ]],
+        df_details.style.format({
+            "Valor do negócio": format_usd,
+            "Forecast ponderado": format_usd,
+            "Probabilidade": "{:.0%}",
+            "Fechamento previsto": "{:%d/%m/%Y}"
+        }, na_rep="N/D"),
         hide_index=True
     )
