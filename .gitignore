@@ -16,3 +16,6 @@ data/
 
 # VS Code
 .vscode/
+
+# Logs
+logs/
