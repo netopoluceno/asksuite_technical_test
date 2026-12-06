@@ -15,9 +15,9 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 BRONZE_DIR = ROOT_DIR / "data" / "bronze"
 BRONZE_DIR.mkdir(parents=True, exist_ok=True)
 
-def extract_data(endpoint):
+def fetch_endpoint(endpoint):
 
-    url = f"{BASE_URL}/{endpoint}"
+    url = f"{BASE_URL.rstrip('/')}/{endpoint}"
 
     response = requests.get(
         url,
@@ -29,11 +29,16 @@ def extract_data(endpoint):
 
     payload = response.json()
 
-    # Validação da quantidade de registros
     if payload["count"] != len(payload["data"]):
         raise ValueError(
             f"Inconsistência na quantidade de registros: {endpoint}"
         )
+
+    return response, payload
+
+def extract_data(endpoint):
+
+    response, payload = fetch_endpoint(endpoint)
 
     # Salvar JSON original
     json_path = BRONZE_DIR / f"{endpoint}.json"

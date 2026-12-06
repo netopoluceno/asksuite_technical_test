@@ -1,0 +1,201 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+
+from datetime import datetime, timezone
+
+from src.extract import fetch_endpoint
+from src.transform_nps import transform_nps
+from src.nps_analysis import prepare_nps, summarize_nps
+
+
+st.set_page_config(
+    page_title="RevOps Analytics",
+    page_icon="📊",
+    layout="wide"
+)
+
+
+st.title("RevOps Analytics")
+st.subheader("Customer Satisfaction — NPS")
+
+
+# Consulta live à API
+refresh = st.sidebar.button("Atualizar dados")
+
+if "nps_data" not in st.session_state or refresh:
+
+    try:
+
+        with st.spinner("Consultando API..."):
+
+            _, payload = fetch_endpoint("nps")
+
+            df_raw = pd.DataFrame(payload["data"])
+
+            df_transformed = transform_nps(df_raw)
+
+            df_valid = prepare_nps(df_transformed)
+
+            st.session_state["nps_data"] = df_valid
+
+            st.session_state["last_update"] = (
+                datetime.now(timezone.utc)
+            )
+
+    except Exception:
+
+        st.session_state.pop("nps_data", None)
+
+        st.error("Falha na consulta ou tratamento dos dados da API.")
+
+        st.stop()
+
+
+df = st.session_state["nps_data"].copy()
+
+
+st.caption(
+    "Fonte: API /nps | Última atualização: "
+    + st.session_state["last_update"].strftime(
+        "%d/%m/%Y %H:%M:%S UTC"
+    )
+)
+
+
+if df.empty:
+
+    st.warning("Não existem respostas válidas disponíveis.")
+
+    st.stop()
+
+
+# Filtros
+st.sidebar.header("Filtros")
+
+date_range = st.sidebar.date_input(
+    "Período",
+    value=(
+        df["date"].min().date(),
+        df["date"].max().date()
+    )
+)
+
+roles = sorted(df["userRole"].dropna().unique())
+
+selected_roles = st.sidebar.multiselect(
+    "Perfil do usuário",
+    options=roles,
+    default=roles
+)
+
+granularity = st.sidebar.radio(
+    "Agregação temporal",
+    ["Mensal", "Trimestral"]
+)
+
+
+if len(date_range) != 2:
+
+    st.info("Selecione as datas inicial e final.")
+
+    st.stop()
+
+
+# Aplicação dos filtros
+df_filtered = df.loc[
+    df["date"].between(
+        pd.Timestamp(date_range[0]),
+        pd.Timestamp(date_range[1])
+    )
+    & df["userRole"].isin(selected_roles)
+].copy()
+
+
+if df_filtered.empty:
+
+    st.warning("Nenhuma resposta para os filtros selecionados.")
+
+    st.stop()
+
+
+# Indicadores gerais
+summary = summarize_nps(df_filtered).iloc[0]
+
+col1, col2, col3, col4 = st.columns(4)
+
+col1.metric("NPS", f"{summary['nps']:.2f}")
+
+col2.metric("Respostas válidas", int(summary["responses"]))
+
+col3.metric("Clientes", int(summary["accounts"]))
+
+col4.metric("Nota média", f"{summary['average_score']:.2f}")
+
+
+# Evolução temporal
+period_column = (
+    "month" if granularity == "Mensal" else "quarter"
+)
+
+df_time = summarize_nps(
+    df_filtered,
+    [period_column]
+)
+
+st.subheader("Evolução do NPS")
+
+fig_time = px.line(
+    df_time,
+    x=period_column,
+    y="nps",
+    markers=True,
+    hover_data=["responses"],
+    labels={
+        period_column: "Período",
+        "nps": "NPS"
+    }
+)
+
+fig_time.update_yaxes(range=[-100, 100])
+
+st.plotly_chart(fig_time)
+
+
+# NPS por perfil
+st.subheader("NPS por perfil de usuário")
+
+df_roles = summarize_nps(
+    df_filtered,
+    ["userRole"]
+)
+
+fig_roles = px.bar(
+    df_roles.sort_values("nps"),
+    x="userRole",
+    y="nps",
+    color="nps",
+    text_auto=".2f",
+    hover_data=["responses"],
+    color_continuous_scale="RdYlGn",
+    range_color=[-100, 100]
+)
+
+fig_roles.update_yaxes(range=[-100, 100])
+
+st.plotly_chart(fig_roles)
+
+
+# Metodologia
+with st.expander("Metodologia de cálculo"):
+
+    st.markdown("""
+    **NPS = % Promotores − % Detratores**
+
+    - Detratores: notas de 0 a 6.
+    - Neutros: notas 7 e 8.
+    - Promotores: notas 9 e 10.
+    - Duplicidades exatas removidas.
+    - Respostas com notas ou datas inválidas desconsideradas.
+    - Cálculo realizado sobre as respostas válidas.
+    """)
