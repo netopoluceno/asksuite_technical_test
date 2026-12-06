@@ -4,7 +4,7 @@ import plotly.express as px
 
 from pathlib import Path
 from src.forecast_deals import summarize_forecast
-from src.gold_loader import load_gold
+from src.gold_loader import load_gold, show_gold_status
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -27,6 +27,8 @@ df = load_gold(
     "deals_forecast.xlsx",
     sheet_name="Deals"
 )
+
+show_gold_status()
 
 # Filtros
 st.sidebar.header("Filtros")

@@ -1,5 +1,9 @@
 import streamlit as st
 
+from pathlib import Path
+
+
+BASE_DIR = Path(__file__).resolve().parent
 
 st.set_page_config(
     page_title="RevOps Analytics",
@@ -7,6 +11,12 @@ st.set_page_config(
     layout="wide"
 )
 
+st.logo(
+    str(BASE_DIR / "assets" / "asksuite_logo.png"),
+    size="large"
+)
+
+st.sidebar.caption("Revenue Operations | Teste técnico")
 
 pages = [
     st.Page(

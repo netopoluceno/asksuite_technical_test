@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 
 from pathlib import Path
-from src.gold_loader import load_gold
+from src.gold_loader import load_gold, show_gold_status
 
 from src.integrated_forecast import (
     summarize_risk,
@@ -59,6 +59,7 @@ df_upsell = load_gold(
     sheet_name="upsell_risk"
 )
 
+show_gold_status()
 
 # Filtros
 st.sidebar.header("Filtros")

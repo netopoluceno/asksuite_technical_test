@@ -85,7 +85,7 @@ def download_gold():
 
     response.raise_for_status()
 
-    return response.content
+    return response.content, artifact["created_at"]
 
 
 def load_gold(filename, sheet_name):
@@ -101,7 +101,7 @@ def load_gold(filename, sheet_name):
     if source != "github":
         raise ValueError("Fonte Gold inválida.")
 
-    zip_content = download_gold()
+    zip_content, _ = download_gold()
 
     with ZipFile(BytesIO(zip_content)) as archive:
 
@@ -111,3 +111,34 @@ def load_gold(filename, sheet_name):
                 BytesIO(file.read()),
                 sheet_name=sheet_name
             )
+
+def show_gold_status():
+
+    source = os.getenv("GOLD_SOURCE", "local")
+
+    if source == "github":
+
+        _, created_at = download_gold()
+
+        updated_at = (
+            pd.Timestamp(created_at)
+            .tz_convert("America/Sao_Paulo")
+        )
+
+        st.sidebar.caption(
+            "Fonte: GitHub Actions"
+        )
+
+        st.sidebar.caption(
+            "Dados atualizados em: "
+            + updated_at.strftime("%d/%m/%Y às %H:%M")
+            + " (BRT)"
+        )
+
+        st.sidebar.caption(
+            "Atualização programada: semanal"
+        )
+
+    else:
+
+        st.sidebar.caption("Fonte: arquivos Gold locais")

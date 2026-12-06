@@ -10,7 +10,7 @@ from src.accounts_analysis import (
     summarize_by_market
 )
 
-from src.gold_loader import load_gold
+from src.gold_loader import load_gold, show_gold_status
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -46,6 +46,7 @@ df = load_gold(
     sheet_name="Accounts"
 )
 
+show_gold_status()
 
 # Filtros
 st.sidebar.header("Filtros")
