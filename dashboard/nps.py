@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from src.extract import fetch_endpoint
 from src.transform_nps import transform_nps
 from src.nps_analysis import prepare_nps, summarize_nps
+from src.dashboard_style import PRIMARY_COLOR
 
 
 st.set_page_config(
@@ -149,6 +150,7 @@ fig_time = px.line(
     df_time,
     x=period_column,
     y="nps",
+    color_discrete_sequence=[PRIMARY_COLOR],
     markers=True,
     hover_data=["responses"],
     labels={

@@ -6,6 +6,10 @@ from pathlib import Path
 from src.forecast_deals import summarize_forecast
 from src.gold_loader import load_gold, show_gold_status
 
+from src.dashboard_style import (
+    PRIMARY_COLOR,
+    MARKET_COLORS
+)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 GOLD_DIR = ROOT_DIR / "data" / "gold"
@@ -139,6 +143,7 @@ if not df_eligible.empty:
         x="stage_group",
         y="forecast_eligible_usd",
         color="team",
+        color_discrete_map=MARKET_COLORS,
         barmode="group",
         category_orders={
             "stage_group": stage_order
@@ -166,6 +171,7 @@ if not df_eligible.empty:
             x="team",
             y="forecast_eligible_usd",
             color="team",
+            color_discrete_map=MARKET_COLORS,
             text_auto=".2s",
             labels={
                 "team": "Mercado",
@@ -186,6 +192,7 @@ if not df_eligible.empty:
             x="close_month",
             y="forecast_eligible_usd",
             text_auto=".2s",
+            color_discrete_sequence=[PRIMARY_COLOR],
             labels={
                 "close_month": "Mês de fechamento",
                 "forecast_eligible_usd": "Forecast (USD)"

@@ -10,6 +10,11 @@ from src.integrated_forecast import (
     summarize_integrated_forecast
 )
 
+from src.dashboard_style import (
+    PRIMARY_COLOR,
+    SECONDARY_COLOR
+)
+
 
 #ROOT_DIR = Path(__file__).resolve().parent.parent
 #GOLD_DIR = ROOT_DIR / "data" / "gold"
@@ -178,8 +183,8 @@ fig_team = px.bar(
     barmode="group",
     text_auto=".2s",
     color_discrete_sequence=[
-        "#4276B5",
-        "#32966B"
+        PRIMARY_COLOR,
+        SECONDARY_COLOR
     ],
     labels={
         "team": "Mercado",
@@ -288,8 +293,8 @@ fig_type = px.bar(
     barmode="group",
     text_auto=".2s",
     color_discrete_sequence=[
-        "#4276B5",
-        "#32966B"
+        PRIMARY_COLOR,
+        SECONDARY_COLOR
     ],
     labels={
         "deal_type": "Tipo de negócio",

@@ -22,23 +22,23 @@ pages = [
     st.Page(
         "dashboard/sales_forecast.py",
         title="Sales Forecast",
-        icon="📈",
+        icon=":material/monitoring:",
         default=True
     ),
     st.Page(
         "dashboard/nps.py",
         title="Customer Satisfaction",
-        icon="💬"
+        icon=":material/forum:"
     ),
     st.Page(
         "dashboard/customer_health.py",
         title="Customer Health",
-        icon="❤️"
+        icon=":material/monitor_heart:"
     ),
     st.Page(
         "dashboard/revenue_risk.py",
         title="Revenue Risk",
-        icon="⚠️"
+        icon=":material/warning:"
     )
 ]
 
