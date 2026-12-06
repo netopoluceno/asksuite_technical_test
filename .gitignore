@@ -19,3 +19,7 @@ data/
 
 # Logs
 logs/
+
+# Streamlit
+.streamlit/secrets.toml
+__pycache__/
