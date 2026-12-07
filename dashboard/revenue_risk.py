@@ -167,6 +167,41 @@ col4.metric(
     format_pct(risk_pct)
 )
 
+if upsell_eligible > 0:
+
+    churned_eligible = df_upsell_filtered.loc[
+        df_upsell_filtered["is_forecast_eligible"] &
+        (df_upsell_filtered["risk_status"] == "churned")
+    ]
+
+    churned_forecast = (
+        churned_eligible["forecast_eligible_usd"].sum()
+    )
+
+    if upsell_at_risk > 0:
+
+        st.warning(
+            f"**Exposição da receita:** "
+            f"{format_usd(upsell_at_risk)} "
+            f"({format_pct(risk_pct)}) "
+            f"do forecast elegível de upsell está associado "
+            f"a clientes cancelados ou com sinais de risco. "
+            f"Desse total, "
+            f"{format_usd(churned_forecast)} "
+            f"correspondem a "
+            f"{len(churned_eligible)} oportunidades "
+            f"de clientes já cancelados."
+        )
+
+    else:
+
+        st.info(
+            "Não há exposição financeira identificada "
+            "a clientes cancelados ou com sinais de risco "
+            "neste recorte. Isso não garante a conversão "
+            "das oportunidades."
+        )
+
 
 # Forecast por mercado
 st.subheader("Impacto da saúde no forecast por mercado")

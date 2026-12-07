@@ -220,6 +220,32 @@ fig_roles.update_yaxes(range=[-100, 100])
 fig_roles.update_layout(separators=",.")
 st.plotly_chart(fig_roles)
 
+if len(df_roles) > 1:
+
+    lowest_role = df_roles.loc[
+        df_roles["nps"].idxmin()
+    ]
+
+    message = (
+        f"**Perfil prioritário:** "
+        f"{lowest_role['userRole']} apresenta "
+        f"o menor NPS do recorte, com "
+        f"{format_number(lowest_role['nps'])} pontos "
+        f"em {int(lowest_role['responses'])} respostas válidas. "
+        f"Recomenda-se investigar as principais "
+        f"fricções na experiência desse perfil."
+    )
+
+    if lowest_role["nps"] < 0:
+        st.warning(message)
+    else:
+        st.info(message)
+
+    st.caption(
+        "Comparação descritiva. Considere o tamanho "
+        "da amostra de cada perfil na interpretação."
+    )
+
 
 # Metodologia
 with st.expander("Metodologia de cálculo"):

@@ -241,6 +241,31 @@ fig_ranges.update_layout(separators=",.")
 fig_ranges.update_traces(texttemplate="%{y:.2f}%")
 st.plotly_chart(fig_ranges)
 
+ranges = df_ranges.set_index("range")
+
+if {"Baixa", "Alta"}.issubset(ranges.index):
+
+    low = ranges.loc["Baixa"]
+
+    high = ranges.loc["Alta"]
+
+    st.info(
+        f"**Saúde da base — {FEATURE_LABELS[selected_feature]}:** "
+        f"clientes na faixa baixa "
+        f"({int(low['accounts'])} clientes) apresentam "
+        f"{format_pct(low['churn_pct'])} de churn "
+        f"e {format_pct(low['upsell_pct'])} de upsell. "
+        f"Na faixa alta ({int(high['accounts'])} clientes), "
+        f"esses percentuais são de "
+        f"{format_pct(high['churn_pct'])} e "
+        f"{format_pct(high['upsell_pct'])}, respectivamente."
+    )
+
+    st.caption(
+        "As diferenças representam associações observadas "
+        "na amostra, não relações de causa e efeito."
+    )
+
 st.caption(
     "As faixas são definidas pelos quartis "
     "da população selecionada."

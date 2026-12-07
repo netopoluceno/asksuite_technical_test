@@ -174,6 +174,32 @@ if not df_eligible.empty:
 
     st.plotly_chart(format_money_chart(fig_stage))
 
+    top_stage = df_by_stage.loc[
+        df_by_stage["forecast_eligible_usd"].idxmax()
+    ]
+
+    top_team = df_by_team.loc[
+        df_by_team["forecast_eligible_usd"].idxmax()
+    ]
+
+    stage_share = (
+        top_stage["forecast_eligible_usd"]
+        / forecast_eligible * 100
+    )
+
+    if forecast_eligible > 0:
+
+        st.info(
+            f"**Concentração do forecast:** "
+            f"a etapa de "
+            f"{STAGE_LABELS.get(top_stage['stage_group'], top_stage['stage_group'])} "
+            f"representa {format_pct(stage_share)} "
+            f"do forecast elegível. "
+            f"O mercado com maior previsão é "
+            f"{top_team['team']}, com "
+            f"{format_usd(top_team['forecast_eligible_usd'])}."
+        )
+
 
     col_left, col_right = st.columns(2)
 
@@ -253,6 +279,40 @@ col3.metric(
     "Impacto no forecast",
     format_usd(forecast_impact)
 )
+
+if pd.notna(forecast_original) and forecast_original > 0:
+
+    impact_pct = (
+        forecast_impact / forecast_original * 100
+    )
+
+    if forecast_impact > 0:
+
+        st.warning(
+            f"**Qualidade do pipeline:** "
+            f"as regras de elegibilidade reduziram "
+            f"o forecast original em "
+            f"{format_usd(forecast_impact)} "
+            f"({format_pct(impact_pct)}). "
+            f"Recomenda-se revisar as oportunidades "
+            f"não elegíveis antes de utilizá-las "
+            f"no planejamento comercial."
+        )
+
+    elif forecast_impact < 0:
+
+        st.info(
+            "A aplicação das regras aumentou o forecast "
+            "neste recorte. A exclusão de valores negativos "
+            "pode produzir esse efeito."
+        )
+
+    else:
+
+        st.info(
+            "Não houve impacto financeiro líquido "
+            "das regras de elegibilidade neste recorte."
+        )
 
 
 st.caption(
