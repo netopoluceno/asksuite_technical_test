@@ -158,22 +158,26 @@ col1, col2, col3, col4 = st.columns(4)
 
 col1.metric(
     "NPS (pontos)",
-    format_number(summary["nps"])
+    format_number(summary["nps"]),
+    border=True
 )
 
 col2.metric(
     "Respostas válidas",
-    int(summary["responses"])
+    int(summary["responses"]),
+    border=True
 )
 
 col3.metric(
     "Clientes",
-    int(summary["accounts"])
+    int(summary["accounts"]),
+    border=True
 )
 
 col4.metric(
     "Nota média",
-    format_number(summary["average_score"])
+    format_number(summary["average_score"]),
+    border=True
 )
 
 

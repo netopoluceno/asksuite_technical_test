@@ -104,18 +104,28 @@ upsell_pct = (
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Clientes", total_accounts)
+col1.metric(
+    "Clientes",
+    total_accounts,
+    border=True
+)
 
-col2.metric("Clientes ativos", active_accounts)
+col2.metric(
+    "Clientes ativos",
+    active_accounts,
+    border=True
+)
 
 col3.metric(
     "Clientes cancelados (% da base)",
-    format_pct(churn_pct)
+    format_pct(churn_pct),
+    border=True
 )
 
 col4.metric(
     "Clientes com upsell (% da base)",
-    format_pct(upsell_pct)
+    format_pct(upsell_pct),
+    border=True
 )
 
 
