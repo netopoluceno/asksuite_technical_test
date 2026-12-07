@@ -7,6 +7,15 @@ on:
     - cron: "15 10 * * 1"
     - cron: "7,22,37,52 * * * *"
 
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "run_pipeline.py"
+      - "requirements.txt"
+      - ".github/workflows/revops_pipeline.yml"
+
 permissions:
   contents: read
 

@@ -37,8 +37,8 @@ RISK_LABELS = {
 
 RISK_COLORS = {
     "Cliente cancelado": "#DC5252",
-    "Com sinais de risco": "#DAAC45",
-    "Sem sinais identificados": "#32966B",
+    "Com sinais de risco": PRIMARY_COLOR,
+    "Sem sinais identificados": SECONDARY_COLOR,
     "Dados insuficientes": "#909090"
 }
 
@@ -457,6 +457,21 @@ if not df_upsell_filtered.empty:
                 "Participação: %{percent:.2%}"
                 "<extra></extra>"
             )
+        )
+
+        fig_risk.update_layout(
+            annotations=[
+                dict(
+                    text=(
+                        f"<b>{format_pct(risk_pct)}</b>"
+                        "<br>Exposto a riscos"
+                    ),
+                    x=0.5,
+                    y=0.5,
+                    font=dict(size=16),
+                    showarrow=False
+                )
+            ]
         )
 
         st.plotly_chart(fig_risk)
