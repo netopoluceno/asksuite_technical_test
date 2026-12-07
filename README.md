@@ -1,11 +1,15 @@
 
 # RevOps Analytics | Asksuite
 
-Projeto desenvolvido para o teste técnico de Analista de RevOps da Asksuite.
+Projeto desenvolvido para o teste técnico de Analista de Revenue Operations Pleno da Asksuite.
 
 ## Objetivo
 
-Construir uma solução automatizada de análise de dados capaz de responder perguntas da diretoria e trazer insights para CS e Produto.
+Construir uma solução automatizada de análise de dados capaz de responder as perguntas da diretoria sobre o Forecast e trazer insights para as equipes de CS e Produto.
+
+## Documentação técnica
+
+Disponibilizei uma documentação complementar, na pasta docs, apresentando as decisões, metodologias, regras de elegibilidade, tratamentos de qualidade, análises estatísticas, reconciliação financeira, entre outras ações durante o desenvolvimento do projeto.
 
 ## Dashboard
 
@@ -13,12 +17,12 @@ Construir uma solução automatizada de análise de dados capaz de responder per
 
 O dashboard está organizado em quatro páginas:
 
-- Sales Forecast: previsão de receita e impacto da qualidade dos dados.
-- Customer Satisfaction: análise de NPS com consulta direta à API.
-- Customer Health: análise da relação entre satisfação, utilização, churn e upsell.
-- Revenue Risk: exposição financeira e forecast ajustado pela saúde dos clientes.
+- **Sales Forecast:** previsão de receita e impacto da qualidade dos dados.
+- **Customer Satisfaction:** análise de NPS com consulta direta à API.
+- **Customer Health:** análise da relação entre satisfação, utilização, churn e upsell.
+- **Revenue Risk:** exposição financeira e forecast ajustado pela saúde dos clientes.
 
-## Stacks utilizadas
+## Tecnologias utilizadas
 
 - Python 3.11
 - Pandas e NumPy
@@ -33,14 +37,15 @@ O dashboard está organizado em quatro páginas:
 
 O projeto utiliza uma arquitetura de dados organizada em três camadas:
 
-- Bronze: armazenamento dos dados brutos extraídos da API.
-- Silver: dados tratados, padronizados e acompanhados de indicadores de qualidade.
-- Gold: dados consolidados e agregações analíticas para consumo pelo dashboard.
+- **Bronze:** armazenamento dos dados brutos extraídos da API.
+- **Silver:** dados tratados, padronizados e acompanhados de indicadores de qualidade.
+- **Gold:** dados consolidados e agregações analíticas para consumo pelo dashboard.
 
 O pipeline é orquestrado pelo script `run_pipeline.py` e executado em ambiente de nuvem através do GitHub Actions.
 
 ## Estrutura do projeto
 
+```text
 asksuite_technical_test/
 ├── .github/workflows/   # Automação
 ├── .streamlit/          # Configurações do dashboard
@@ -50,6 +55,7 @@ asksuite_technical_test/
 │   ├── bronze/          # Dados brutos
 │   ├── silver/          # Dados tratados
 │   └── gold/            # Dados analíticos
+├── docs/                # Documentação
 ├── logs/                # Logs de execução
 ├── notebooks/           # Análises exploratórias
 ├── src/                 # Scripts de ETL e análise
@@ -57,6 +63,7 @@ asksuite_technical_test/
 ├── run_pipeline.py      # Orquestração do pipeline
 ├── requirements.txt     # Dependências
 └── README.md
+```
 
 Os diretórios de dados e logs são gerados durante a execução e não são versionados.
 
@@ -152,10 +159,6 @@ GITHUB_ARTIFACT_TOKEN=<token>
 
 A página Customer Satisfaction realiza consultas diretamente à API de NPS, de forma independente do pipeline agendado.
 
-## Documentação técnica
-
-A documentação complementar apresenta as decisões metodológicas, regras de elegibilidade, tratamentos de qualidade, análises estatísticas, reconciliação financeira, resultados e limitações da solução.
-
 ## Autor
 
-Edvaldo José Poluceno Neto - netopoluceno@gmail.com
+Edvaldo José Poluceno Neto
