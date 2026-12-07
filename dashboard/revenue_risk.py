@@ -145,38 +145,52 @@ risk_pct = (
 )
 
 
-col1, col2, col3, col4 = st.columns(4)
+# Decomposição dos ajustes (apenas oportunidades elegíveis).
+eligible_upsell = df_upsell_filtered.loc[
+    df_upsell_filtered["is_forecast_eligible"]
+].copy()
 
-col1.metric(
-    "Forecast elegível",
-    format_usd(forecast_eligible)
+churned_mask = eligible_upsell["risk_status"].eq("churned")
+churned_eligible = eligible_upsell.loc[churned_mask]
+churned_forecast = churned_eligible["forecast_eligible_usd"].sum()
+
+# Regras mutuamente exclusivas, na ordem de prioridade do pipeline.
+incomplete_mask = (
+    ~churned_mask & ~eligible_upsell["health_data_complete"]
+)
+low_usage_mask = (
+    ~churned_mask & ~incomplete_mask &
+    (eligible_upsell["risk_low_activities"] | eligible_upsell["risk_low_bot_actions"])
+)
+low_score_mask = (
+    ~churned_mask & ~incomplete_mask & ~low_usage_mask &
+    eligible_upsell["risk_low_score"]
 )
 
-col2.metric(
-    "Forecast ajustado",
+st.subheader("Cenários de forecast")
+
+scenario1, scenario2, scenario3 = st.columns(3)
+scenario1.metric("Comercial elegível", format_usd(forecast_eligible))
+scenario2.metric(
+    "Sem upsell de cancelados",
+    format_usd(forecast_eligible - churned_forecast)
+)
+scenario3.metric(
+    "Conservador ajustado pela saúde",
     format_usd(forecast_adjusted)
 )
 
-col3.metric(
-    "Redução pela saúde",
-    format_pct(health_reduction_pct)
-)
+impact, exposure = st.columns(2)
+impact.metric("Redução pela saúde", format_pct(health_reduction_pct))
+exposure.metric("Upsell exposto a riscos", format_pct(risk_pct))
 
-col4.metric(
-    "Upsell exposto a riscos",
-    format_pct(risk_pct)
+st.caption(
+    "O forecast comercial permanece como referência. O cenário intermediário "
+    "exclui apenas upsells de clientes cancelados. O conservador incorpora "
+    "também as premissas gerenciais de saúde."
 )
 
 if upsell_eligible > 0:
-
-    churned_eligible = df_upsell_filtered.loc[
-        df_upsell_filtered["is_forecast_eligible"] &
-        (df_upsell_filtered["risk_status"] == "churned")
-    ]
-
-    churned_forecast = (
-        churned_eligible["forecast_eligible_usd"].sum()
-    )
 
     if upsell_at_risk > 0:
 
@@ -203,7 +217,52 @@ if upsell_eligible > 0:
         )
 
 
+st.markdown("**Reconciliação dos ajustes de saúde**")
+
+adjustment_rules = [
+    ("Cliente cancelado", churned_mask, 0),
+    ("Dados de saúde insuficientes", incomplete_mask, 0),
+    ("Baixa utilização", low_usage_mask, 75),
+    ("Baixa satisfação isolada", low_score_mask, 90)
+]
+adjustment_rows = []
+
+for condition, mask, factor in adjustment_rules:
+    affected = eligible_upsell.loc[mask]
+    adjustment_rows.append({
+        "condition": condition,
+        "deals": len(affected),
+        "eligible_usd": affected["forecast_eligible_usd"].sum(),
+        "factor_pct": factor,
+        "reduction_usd": affected["health_adjustment_usd"].sum()
+    })
+
+df_adjustments = pd.DataFrame(adjustment_rows)
+
+st.dataframe(
+    format_table(
+        df_adjustments,
+        labels={
+            "condition": "Motivo do ajuste",
+            "deals": "Upsells elegíveis",
+            "eligible_usd": "Forecast exposto",
+            "factor_pct": "Fator mantido",
+            "reduction_usd": "Redução do forecast"
+        }
+    ),
+    hide_index=True
+)
+
+st.caption(
+    f"Total da redução: {format_usd(health_impact)}. "
+    "Cada oportunidade ajustada aparece em apenas uma regra "
+    "(a mais conservadora). Os fatores de 90% e 75% são hipóteses "
+    "gerenciais, não probabilidades calibradas. Novos negócios "
+    "permanecem inalterados."
+)
+
 # Forecast por mercado
+st.divider()
 st.subheader("Impacto da saúde no forecast por mercado")
 
 df_by_team = summarize_integrated_forecast(
@@ -248,6 +307,12 @@ st.plotly_chart(format_money_chart(fig_team))
 st.divider()
 
 st.subheader("Exposição do forecast de upsell")
+
+st.caption(
+    "Exposição é a parcela do forecast elegível relacionada a clientes cancelados "
+    "ou com sinais identificados de risco; não é perda de receita realizada. "
+    "Ajustes por dados insuficientes são detalhados separadamente."
+)
 
 col1, col2, col3 = st.columns(3)
 
@@ -412,7 +477,13 @@ df_priority = df_upsell_filtered.loc[
     ])
 ].copy()
 
-df_priority_display = df_priority.copy()
+df_priority_display = df_priority.sort_values(
+    "forecast_eligible_usd", ascending=False
+).copy()
+
+df_priority_display["health_factor_pct"] = (
+    df_priority_display["health_factor"] * 100
+)
 
 df_priority_display["stage"] = (
     df_priority_display["stage"].replace(STAGE_LABELS)
@@ -436,6 +507,7 @@ st.dataframe(
             "num_atividades": "Atividades",
             "acoes_bot": "Ações do bot",
             "forecast_eligible_usd": "Forecast elegível",
+            "health_factor_pct": "Fator mantido",
             "forecast_adjusted_usd": "Forecast ajustado",
             "health_adjustment_usd": "Impacto da saúde"
         },
@@ -466,6 +538,10 @@ with st.expander("Premissas do forecast ajustado"):
 
     Os fatores são premissas gerenciais, não
     probabilidades estimadas estatisticamente.
+
+    Em casos com múltiplas condições, aplica-se apenas o fator mais
+    conservador. Clientes cancelados devem ser revisados comercialmente;
+    eventuais reativações podem requerer reclassificação no CRM.
 
     A ausência de sinais não garante a conversão
     de uma oportunidade.

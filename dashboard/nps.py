@@ -107,6 +107,15 @@ selected_roles = st.sidebar.multiselect(
     format_func=lambda value: value.title()
 )
 
+accounts = sorted(df["account_id"].dropna().unique())
+
+selected_account = st.sidebar.selectbox(
+    "Cliente",
+    options=[None, *accounts],
+    format_func=lambda value: "Todos os clientes" if value is None else str(value),
+    help="Filtra pelo identificador do cliente."
+)
+
 granularity = st.sidebar.radio(
     "Agregação temporal",
     ["Mensal", "Trimestral"]
@@ -130,6 +139,11 @@ df_filtered = df.loc[
 ].copy()
 
 
+if selected_account is not None:
+    df_filtered = df_filtered.loc[
+        df_filtered["account_id"].eq(selected_account)
+    ].copy()
+
 if df_filtered.empty:
 
     st.warning("Nenhuma resposta para os filtros selecionados.")
@@ -143,7 +157,7 @@ summary = summarize_nps(df_filtered).iloc[0]
 col1, col2, col3, col4 = st.columns(4)
 
 col1.metric(
-    "NPS",
+    "NPS (pontos)",
     format_number(summary["nps"])
 )
 

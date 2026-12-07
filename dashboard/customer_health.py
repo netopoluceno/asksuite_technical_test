@@ -109,64 +109,13 @@ col1.metric("Clientes", total_accounts)
 col2.metric("Clientes ativos", active_accounts)
 
 col3.metric(
-    "Clientes cancelados",
+    "Clientes cancelados (% da base)",
     format_pct(churn_pct)
 )
 
 col4.metric(
-    "Clientes com upsell",
+    "Clientes com upsell (% da base)",
     format_pct(upsell_pct)
-)
-
-
-# Correlações
-st.subheader("Correlação com churn e upsell")
-
-df_correlations = calculate_correlations(
-    df_filtered
-)
-
-df_correlations["indicator"] = (
-    df_correlations["feature"].map(FEATURE_LABELS)
-)
-
-df_correlations["outcome"] = (
-    df_correlations["target"].map(TARGET_LABELS)
-)
-
-
-fig_correlation = px.bar(
-    df_correlations,
-    x="indicator",
-    y="correlation",
-    color="outcome",
-    barmode="group",
-    text_auto=".3f",
-    hover_data=[
-        "sample_size",
-        "p_value"
-    ],
-    color_discrete_map={
-        "Churn": "#DC5252",
-        "Upsell": "#32966B"
-    },
-    labels={
-        "indicator": "Indicador",
-        "correlation": "Correlação",
-        "outcome": "Resultado"
-    }
-)
-
-fig_correlation.update_yaxes(
-    range=[-1, 1]
-)
-
-fig_correlation.update_layout(separators=",.")
-st.plotly_chart(fig_correlation)
-
-st.caption(
-    "Método: correlação ponto-bisserial. "
-    "Associação estatística não implica causalidade."
 )
 
 
@@ -186,6 +135,16 @@ selected_feature = st.selectbox(
 df_ranges = analyze_by_range(
     df_filtered
 )
+
+# Limites da mesma população usada no gráfico.
+thresholds = df_ranges[["feature", "q1", "q3"]].drop_duplicates().copy()
+thresholds["Indicador"] = thresholds["feature"].map(FEATURE_LABELS)
+thresholds["Baixa"] = thresholds["q1"].map(lambda x: f"≤ {format_number(x)}")
+thresholds["Média"] = [
+    f"> {format_number(q1)} até {format_number(q3)}"
+    for q1, q3 in zip(thresholds["q1"], thresholds["q3"])
+]
+thresholds["Alta"] = thresholds["q3"].map(lambda x: f"> {format_number(x)}")
 
 df_ranges = df_ranges.loc[
     df_ranges["feature"] == selected_feature
@@ -267,8 +226,102 @@ if {"Baixa", "Alta"}.issubset(ranges.index):
     )
 
 st.caption(
-    "As faixas são definidas pelos quartis "
-    "da população selecionada."
+    "As faixas são relativas à população selecionada, não metas de utilização. "
+    "Churn e upsell representam a proporção de clientes de cada faixa."
+)
+
+with st.expander("Como são definidas as faixas?"):
+    st.markdown(
+        "Ordenamos os clientes por cada indicador. Q1 (percentil 25) e "
+        "Q3 (percentil 75) delimitam as faixas baixa, média e alta. "
+        "Os cortes são recalculados conforme os filtros; empates podem "
+        "alterar a quantidade de clientes por faixa. Valores arredondados "
+        "para exibição."
+    )
+    st.dataframe(
+        thresholds[["Indicador", "Baixa", "Média", "Alta"]],
+        hide_index=True
+    )
+    st.caption(
+        "No Revenue Risk, os limites de risco são os quartis da base global, "
+        "independentemente do mercado selecionado."
+    )
+
+
+# Correlações
+st.divider()
+st.subheader("Correlação com churn e upsell")
+
+st.markdown("""
+**Como interpretar:** valores negativos indicam associação inversa;
+valores positivos indicam associação direta. Quanto mais próximo de
+−1 ou +1, mais intensa é a associação linear. Um valor próximo de zero
+indica pouca associação linear. O coeficiente não é uma probabilidade.
+""")
+
+df_correlations = calculate_correlations(
+    df_filtered
+)
+
+df_correlations["indicator"] = (
+    df_correlations["feature"].map(FEATURE_LABELS)
+)
+
+df_correlations["outcome"] = (
+    df_correlations["target"].map(TARGET_LABELS)
+)
+
+
+fig_correlation = px.bar(
+    df_correlations,
+    x="indicator",
+    y="correlation",
+    color="outcome",
+    barmode="group",
+    text_auto=".3f",
+    hover_data=["sample_size"],
+    color_discrete_map={
+        "Churn": "#DC5252",
+        "Upsell": "#32966B"
+    },
+    labels={
+        "indicator": "Indicador",
+        "correlation": "Correlação",
+        "outcome": "Resultado"
+    }
+)
+
+fig_correlation.update_yaxes(
+    range=[-1, 1]
+)
+
+fig_correlation.update_layout(separators=",.")
+st.plotly_chart(fig_correlation)
+
+valid_correlations = df_correlations.dropna(subset=["correlation"]).copy()
+
+if not valid_correlations.empty:
+    valid_correlations["magnitude"] = valid_correlations["correlation"].abs()
+    insights = []
+
+    for outcome, group in valid_correlations.groupby("outcome"):
+        strongest = group.loc[group["magnitude"].idxmax()]
+        direction = (
+            "inversa" if strongest["correlation"] < 0
+            else "direta" if strongest["correlation"] > 0
+            else "nula"
+        )
+        insights.append(
+            f"{strongest['indicator']} apresenta a maior associação "
+            f"linear com {outcome.lower()} no recorte ({direction}, "
+            f"r = {format_number(strongest['correlation'], 3)})."
+        )
+
+    st.info("**Leitura do recorte:** " + " ".join(insights))
+
+st.caption(
+    "Método: correlação ponto-bisserial. "
+    "Associação estatística não implica causalidade."
 )
 
 
@@ -276,6 +329,12 @@ st.caption(
 st.divider()
 
 st.subheader("Comparativo por mercado")
+
+st.caption(
+    "Percentuais sobre todos os clientes da base Accounts em cada mercado, "
+    "não sobre as respostas de NPS. Upsell indica presença de pelo menos "
+    "um plano adicional ao Base; churn indica status cancelado."
+)
 
 df_markets = summarize_by_market(
     df_filtered
@@ -287,7 +346,7 @@ fig_markets = px.bar(
     y=["churn_pct", "upsell_pct"],
     barmode="group",
     text_auto=".2f",
-    hover_data=["accounts"],
+    hover_data=["accounts", "churned_accounts", "upsell_accounts"],
     color_discrete_map={
         "churn_pct": "#DC5252",
         "upsell_pct": "#32966B"
@@ -302,8 +361,8 @@ fig_markets = px.bar(
 fig_markets.for_each_trace(
     lambda trace: trace.update(
         name={
-            "churn_pct": "Churn",
-            "upsell_pct": "Upsell"
+            "churn_pct": "Clientes cancelados",
+            "upsell_pct": "Clientes com planos adicionais"
         }.get(trace.name, trace.name)
     )
 )
@@ -316,6 +375,21 @@ fig_markets.update_yaxes(
 fig_markets.update_layout(separators=",.")
 fig_markets.update_traces(texttemplate="%{y:.2f}%")
 st.plotly_chart(fig_markets)
+
+st.dataframe(
+    format_table(
+        df_markets,
+        labels={
+            "market": "Mercado",
+            "accounts": "Clientes",
+            "churned_accounts": "Cancelados",
+            "upsell_accounts": "Com planos adicionais",
+            "churn_pct": "Cancelados (% da base)",
+            "upsell_pct": "Com planos adicionais (% da base)"
+        }
+    ),
+    hide_index=True
+)
 
 
 # Detalhamento estatístico
