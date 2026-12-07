@@ -39,9 +39,18 @@ jobs:
       - name: Run RevOps pipeline
         env:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
-          API_USERNAME: ${{ secrets.API_USERNAME }}
+          API_USER: ${{ secrets.API_USERNAME }}
           API_PASSWORD: ${{ secrets.API_PASSWORD }}
         run: python run_pipeline.py
+
+      - name: Save Silver outputs
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: revops-silver
+          path: data/silver/
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Save Gold outputs
         if: success()
