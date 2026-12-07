@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 
 from pathlib import Path
 from src.gold_loader import load_gold, show_gold_status
@@ -167,100 +168,191 @@ low_score_mask = (
     eligible_upsell["risk_low_score"]
 )
 
+# Indicadores gerenciais
 st.subheader("Cenários de forecast")
 
-scenario1, scenario2, scenario3 = st.columns(3)
-scenario1.metric("Comercial elegível", format_usd(forecast_eligible))
-scenario2.metric(
-    "Sem upsell de cancelados",
-    format_usd(forecast_eligible - churned_forecast)
-)
-scenario3.metric(
-    "Conservador ajustado pela saúde",
-    format_usd(forecast_adjusted)
+col1, col2, col3 = st.columns(3)
+
+col1.metric(
+    "Forecast comercial",
+    format_usd(forecast_eligible),
+    border=True
 )
 
-impact, exposure = st.columns(2)
-impact.metric("Redução pela saúde", format_pct(health_reduction_pct))
-exposure.metric("Upsell exposto a riscos", format_pct(risk_pct))
+col2.metric(
+    "Sem upsell de cancelados",
+    format_usd(forecast_eligible - churned_forecast),
+    border=True
+)
+
+col3.metric(
+    "Forecast conservador",
+    format_usd(forecast_adjusted),
+    border=True
+)
+
+col4, col5, col6 = st.columns(3)
+
+col4.metric(
+    "Impacto financeiro",
+    format_usd(health_impact),
+    border=True
+)
+
+col5.metric(
+    "Redução do forecast",
+    format_pct(health_reduction_pct),
+    border=True
+)
+
+col6.metric(
+    "Upsell exposto a riscos",
+    format_pct(risk_pct),
+    border=True
+)
+
+
+# Reconciliação visual
+st.subheader("Impacto da saúde no forecast")
+
+other_adjustments = health_impact - churned_forecast
+
+fig_waterfall = go.Figure(
+    go.Waterfall(
+        orientation="v",
+        measure=[
+            "absolute",
+            "relative",
+            "relative",
+            "total"
+        ],
+        x=[
+            "Forecast comercial",
+            "Clientes cancelados",
+            "Outros ajustes de saúde",
+            "Forecast conservador"
+        ],
+        y=[
+            forecast_eligible,
+            -churned_forecast,
+            -other_adjustments,
+            0
+        ],
+        text=[
+            format_usd(forecast_eligible),
+            f"- {format_usd(churned_forecast)}",
+            f"- {format_usd(other_adjustments)}",
+            format_usd(forecast_adjusted)
+        ],
+        textposition="outside",
+        hovertemplate="%{x}<br>%{text}<extra></extra>",
+        connector={
+            "line": {
+                "color": "#B8BDC7",
+                "dash": "dot"
+            }
+        },
+        increasing={
+            "marker": {"color": PRIMARY_COLOR}
+        },
+        decreasing={
+            "marker": {"color": "#DC5252"}
+        },
+        totals={
+            "marker": {"color": SECONDARY_COLOR}
+        }
+    )
+)
+
+fig_waterfall.update_layout(
+    height=320,
+    showlegend=False,
+    separators=",.",
+    margin=dict(l=10, r=10, t=40, b=10)
+)
+
+fig_waterfall.update_yaxes(
+    tickprefix="US$ ",
+    rangemode="tozero"
+)
+
+st.plotly_chart(fig_waterfall)
 
 st.caption(
-    "O forecast comercial permanece como referência. O cenário intermediário "
-    "exclui apenas upsells de clientes cancelados. O conservador incorpora "
-    "também as premissas gerenciais de saúde."
+    "O forecast conservador incorpora os ajustes por "
+    "saúde dos clientes. Os fatores utilizados são "
+    "premissas gerenciais, não probabilidades estatísticas."
 )
 
+
+# Insight gerencial
 if upsell_eligible > 0:
 
     if upsell_at_risk > 0:
 
         st.warning(
-            f"**Exposição da receita:** "
-            f"{format_usd(upsell_at_risk)} "
-            f"({format_pct(risk_pct)}) "
-            f"do forecast elegível de upsell está associado "
-            f"a clientes cancelados ou com sinais de risco. "
-            f"Desse total, "
-            f"{format_usd(churned_forecast)} "
-            f"correspondem a "
+            f"**Atenção:** {format_pct(risk_pct)} "
+            f"do forecast elegível de upsell está exposto "
+            f"a riscos ({format_usd(upsell_at_risk)}). "
+            f"Priorize a revisão das "
             f"{len(churned_eligible)} oportunidades "
-            f"de clientes já cancelados."
+            f"associadas a clientes cancelados."
         )
 
     else:
 
         st.info(
-            "Não há exposição financeira identificada "
+            "Nenhuma exposição financeira identificada "
             "a clientes cancelados ou com sinais de risco "
-            "neste recorte. Isso não garante a conversão "
-            "das oportunidades."
+            "neste recorte."
         )
 
 
-st.markdown("**Reconciliação dos ajustes de saúde**")
+# Detalhamento financeiro
+with st.expander("Detalhamento da reconciliação financeira"):
 
-adjustment_rules = [
-    ("Cliente cancelado", churned_mask, 0),
-    ("Dados de saúde insuficientes", incomplete_mask, 0),
-    ("Baixa utilização", low_usage_mask, 75),
-    ("Baixa satisfação isolada", low_score_mask, 90)
-]
-adjustment_rows = []
+    adjustment_rules = [
+        ("Cliente cancelado", churned_mask, 0),
+        ("Dados de saúde insuficientes", incomplete_mask, 0),
+        ("Baixa utilização", low_usage_mask, 75),
+        ("Baixa satisfação isolada", low_score_mask, 90)
+    ]
 
-for condition, mask, factor in adjustment_rules:
-    affected = eligible_upsell.loc[mask]
-    adjustment_rows.append({
-        "condition": condition,
-        "deals": len(affected),
-        "eligible_usd": affected["forecast_eligible_usd"].sum(),
-        "factor_pct": factor,
-        "reduction_usd": affected["health_adjustment_usd"].sum()
-    })
+    adjustment_rows = []
 
-df_adjustments = pd.DataFrame(adjustment_rows)
+    for condition, mask, factor in adjustment_rules:
 
-st.dataframe(
-    format_table(
-        df_adjustments,
-        labels={
-            "condition": "Motivo do ajuste",
-            "deals": "Upsells elegíveis",
-            "eligible_usd": "Forecast exposto",
-            "factor_pct": "Fator mantido",
-            "reduction_usd": "Redução do forecast"
-        }
-    ),
-    hide_index=True
-)
+        affected = eligible_upsell.loc[mask]
 
-st.caption(
-    f"Total da redução: {format_usd(health_impact)}. "
-    "Cada oportunidade ajustada aparece em apenas uma regra "
-    "(a mais conservadora). Os fatores de 90% e 75% são hipóteses "
-    "gerenciais, não probabilidades calibradas. Novos negócios "
-    "permanecem inalterados."
-)
+        adjustment_rows.append({
+            "condition": condition,
+            "deals": len(affected),
+            "eligible_usd": affected["forecast_eligible_usd"].sum(),
+            "factor_pct": factor,
+            "reduction_usd": affected["health_adjustment_usd"].sum()
+        })
 
+    df_adjustments = pd.DataFrame(adjustment_rows)
+
+    st.dataframe(
+        format_table(
+            df_adjustments,
+            labels={
+                "condition": "Motivo do ajuste",
+                "deals": "Upsells elegíveis",
+                "eligible_usd": "Forecast exposto",
+                "factor_pct": "Fator mantido",
+                "reduction_usd": "Redução do forecast"
+            }
+        ),
+        hide_index=True
+    )
+
+    st.caption(
+        f"Redução total: {format_usd(health_impact)}. "
+        "Cada oportunidade ajustada aparece em apenas "
+        "uma regra, prevalecendo a mais conservadora."
+    )
 # Forecast por mercado
 st.divider()
 st.subheader("Impacto da saúde no forecast por mercado")
